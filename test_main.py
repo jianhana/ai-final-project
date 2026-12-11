@@ -165,3 +165,71 @@ def test_다른_도메인의_분류명은_정규화하지_않는다():
         "숫자가 아님": 0,
         "범위 밖": 0,
     }
+
+@pytest.fixture
+def 공부시간_남김():
+    csv_경로 = Path(__file__).resolve().parent / "data" / "공부시간.csv"
+    행들 = main.읽기(csv_경로)
+    남김, _ = main.정제(행들, 공부시간_설정)
+    return 남김
+
+
+@pytest.mark.parametrize("검색어", ["영어", "영 어", "English"])
+def test_영어_검색은_동일한_요약을_출력한다(
+    검색어, 공부시간_남김, capsys
+):
+    main.과목별_검색하고_출력하기(
+        공부시간_남김, 검색어, 공부시간_설정
+    )
+
+    output = capsys.readouterr().out
+    assert "과목: 영어" in output
+    assert "합계: 4,556 분" in output
+    assert "건수: 30 건" in output
+    assert "최댓값: 239 분" in output
+    assert "평균: 151.9 분" in output
+
+
+def test_존재하지_않는_과목은_안내를_출력한다(공부시간_남김, capsys):
+    main.과목별_검색하고_출력하기(
+        공부시간_남김, "생물학", 공부시간_설정
+    )
+
+    output = capsys.readouterr().out
+    assert "검색 결과가 없습니다: 생물학" in output
+
+
+def test_빈_검색어는_검색을_건너뛴다(공부시간_남김, capsys):
+    main.과목별_검색하고_출력하기(
+        공부시간_남김, "   ", 공부시간_설정
+    )
+
+    assert capsys.readouterr().out == ""
+
+
+def test_main은_분석후에_과목검색을_실행한다(monkeypatch, capsys):
+    설정 = dict(공부시간_설정, 파일="테스트.csv")
+
+    monkeypatch.setattr(config, "설정", lambda: 설정)
+    monkeypatch.setattr(main, "읽기", lambda 경로: [])
+    monkeypatch.setattr(
+        main,
+        "정제",
+        lambda 행들, 현재설정: (
+            [],
+            {"수치가 비어 있음": 0, "숫자가 아님": 0, "범위 밖": 0},
+        ),
+    )
+    monkeypatch.setattr(
+        main,
+        "분석하고_출력하기",
+        lambda 남김, 현재설정: print("기존 분석 완료"),
+    )
+    monkeypatch.setattr("builtins.input", lambda prompt="": "English")
+
+    main.main()
+
+    output = capsys.readouterr().out
+    assert output.index("기존 분석 완료") < output.index(
+        "검색 결과가 없습니다: 영어"
+    )
