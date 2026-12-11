@@ -11,6 +11,11 @@
 import csv
 
 import config
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+from matplotlib.font_manager import FontProperties
+
 공부시간_과목명 = {
     "영어": "영어",
     "English": "영어",
@@ -89,6 +94,43 @@ def 분류별_집계(남김, 집계방식):
             집계[분류] = 값
 
     return 집계
+
+def 과목별_그래프_저장하기(남김, 설정, 저장경로="study_summary.png"):
+    """과목별 총 공부시간 막대그래프를 저장한다."""
+    합계 = 분류별_집계(남김, "합계")
+
+    if len(합계) == 0:
+        print("그래프로 표시할 데이터가 없습니다.")
+        return
+
+    과목들 = sorted(합계, key=lambda 과목: -합계[과목])
+    총시간들 = [합계[과목] for 과목 in 과목들]
+
+    폰트 = FontProperties(fname=r"C:\Windows\Fonts\malgun.ttf")
+    그림, 축 = plt.subplots()
+
+    막대들 = 축.bar(과목들, 총시간들)
+    축.set_title("과목별 총 공부시간", fontproperties=폰트)
+    축.set_xlabel("과목", fontproperties=폰트)
+    축.set_ylabel("총 공부시간 (%s)" % 설정["단위"], fontproperties=폰트)
+
+    for 눈금 in 축.get_xticklabels():
+        눈금.set_fontproperties(폰트)
+
+    for 막대, 총시간 in zip(막대들, 총시간들):
+        축.text(
+            막대.get_x() + 막대.get_width() / 2,
+            막대.get_height(),
+            format(총시간, ","),
+            ha="center",
+            va="bottom",
+            fontproperties=폰트,
+        )
+
+    그림.tight_layout()
+    그림.savefig(저장경로)
+    plt.close(그림)
+    print("그래프 저장 완료: %s" % 저장경로)
 
 def 과목별_검색하고_출력하기(남김, 검색어, 설정):
     """검색한 과목의 합계, 건수, 최댓값과 평균을 출력한다."""
@@ -170,6 +212,7 @@ def main():
     if 설정["이름"] == "공부시간":
         검색어 = input("검색할 과목명을 입력하세요 (건너뛰려면 Enter): ")
         과목별_검색하고_출력하기(남김, 검색어, 설정)
+        과목별_그래프_저장하기(남김, 설정)
 
 
 if __name__ == "__main__":

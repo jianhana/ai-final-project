@@ -233,3 +233,53 @@ def test_main은_분석후에_과목검색을_실행한다(monkeypatch, capsys):
     assert output.index("기존 분석 완료") < output.index(
         "검색 결과가 없습니다: 영어"
     )
+def test_그래프를_png로_저장한다(공부시간_남김, tmp_path, capsys):
+    저장경로 = tmp_path / "study_summary.png"
+
+    main.과목별_그래프_저장하기(
+        공부시간_남김, 공부시간_설정, 저장경로
+    )
+
+    assert 저장경로.is_file()
+    assert 저장경로.stat().st_size > 0
+    assert "그래프 저장 완료" in capsys.readouterr().out
+
+
+def test_그래프에_과목별_합계를_내림차순으로_표시한다(
+    공부시간_남김, tmp_path, monkeypatch
+):
+    표시값 = {}
+    원래_bar = main.plt.Axes.bar
+
+    def bar를_기록하는_함수(축, x, height, *args, **kwargs):
+        표시값["과목"] = list(x)
+        표시값["합계"] = list(height)
+        return 원래_bar(축, x, height, *args, **kwargs)
+
+    monkeypatch.setattr(
+        main.plt.Axes, "bar", bar를_기록하는_함수
+    )
+
+    main.과목별_그래프_저장하기(
+        공부시간_남김,
+        공부시간_설정,
+        tmp_path / "ordered.png",
+    )
+
+    assert 표시값 == {
+        "과목": ["영어", "수학", "프로그래밍", "물리"],
+        "합계": [4556, 4019, 3383, 2133],
+    }
+
+
+def test_빈_데이터는_안내하고_그래프를_저장하지_않는다(
+    tmp_path, capsys
+):
+    저장경로 = tmp_path / "study_summary.png"
+
+    main.과목별_그래프_저장하기(
+        [], 공부시간_설정, 저장경로
+    )
+
+    assert not 저장경로.exists()
+    assert "그래프로 표시할 데이터가 없습니다." in capsys.readouterr().out
